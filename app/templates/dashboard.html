@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>{{ business_name }} – AutoAgent Dashboard</title>
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#0f172a;color:#e2e8f0;min-height:100vh}
+    header{background:#1e293b;padding:1rem 1.25rem;display:flex;align-items:center;gap:.75rem;border-bottom:1px solid #334155}
+    header h1{font-size:1.15rem;font-weight:700;color:#38bdf8}
+    header span{margin-left:auto;font-size:.75rem;color:#94a3b8}
+    .container{max-width:900px;margin:0 auto;padding:1rem 1rem 3rem}
+    .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:.75rem;margin-bottom:1.25rem}
+    @media(min-width:600px){.grid{grid-template-columns:repeat(4,1fr)}}
+    .card{background:#1e293b;border-radius:.75rem;padding:1rem;border:1px solid #334155}
+    .card .label{font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;color:#94a3b8;margin-bottom:.25rem}
+    .card .value{font-size:1.6rem;font-weight:800;color:#f1f5f9}
+    .card .sub{font-size:.75rem;color:#64748b;margin-top:.15rem}
+    .progress-bar{background:#334155;border-radius:9999px;height:.5rem;margin-top:.5rem;overflow:hidden}
+    .progress-fill{height:100%;border-radius:9999px;background:linear-gradient(90deg,#38bdf8,#818cf8);transition:width .4s}
+    h2{font-size:.95rem;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:.05em;margin:1.25rem 0 .6rem}
+    table{width:100%;border-collapse:collapse;font-size:.8rem}
+    th{text-align:left;padding:.4rem .6rem;color:#64748b;border-bottom:1px solid #334155;font-weight:600;font-size:.7rem;text-transform:uppercase}
+    td{padding:.5rem .6rem;border-bottom:1px solid #1e293b;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    tr:hover td{background:#1e293b}
+    .badge{display:inline-block;padding:.15rem .5rem;border-radius:9999px;font-size:.65rem;font-weight:700;text-transform:uppercase}
+    .badge-new{background:#0c4a6e;color:#38bdf8}
+    .badge-contacted{background:#1e3a5f;color:#60a5fa}
+    .badge-replied{background:#14532d;color:#4ade80}
+    .badge-converted{background:#065f46;color:#6ee7b7}
+    .actions{display:flex;gap:.5rem;flex-wrap:wrap;margin:1rem 0}
+    .btn{display:inline-flex;align-items:center;gap:.35rem;padding:.55rem 1rem;border-radius:.5rem;border:none;font-size:.8rem;font-weight:600;cursor:pointer;text-decoration:none;transition:opacity .15s}
+    .btn:hover{opacity:.85}
+    .btn-primary{background:#0ea5e9;color:#fff}
+    .btn-success{background:#16a34a;color:#fff}
+    .btn-warning{background:#d97706;color:#fff}
+    footer{text-align:center;font-size:.7rem;color:#334155;margin-top:2rem}
+  </style>
+</head>
+<body>
+<header>
+  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 8v4l3 3"/></svg>
+  <h1>{{ business_name }}</h1>
+  <span>{{ now }}</span>
+</header>
+
+<div class="container">
+  <!-- KPI cards -->
+  <div class="grid" style="margin-top:1rem">
+    <div class="card">
+      <div class="label">Revenue</div>
+      <div class="value">${{ "{:,.0f}".format(summary.revenue) }}</div>
+      <div class="sub">of ${{ "{:,.0f}".format(summary.monthly_target) }} target</div>
+      <div class="progress-bar"><div class="progress-fill" style="width:{{ [summary.target_pct,100]|min }}%"></div></div>
+    </div>
+    <div class="card">
+      <div class="label">Leads</div>
+      <div class="value">{{ total_leads }}</div>
+      <div class="sub">total collected</div>
+    </div>
+    <div class="card">
+      <div class="label">Emails Sent</div>
+      <div class="value">{{ summary.emails_sent }}</div>
+      <div class="sub">this month</div>
+    </div>
+    <div class="card">
+      <div class="label">Conversions</div>
+      <div class="value">{{ summary.conversions }}</div>
+      <div class="sub">{{ summary.target_pct }}% of target</div>
+    </div>
+  </div>
+
+  <!-- Quick actions -->
+  <h2>Quick Actions</h2>
+  <div class="actions">
+    <button class="btn btn-primary" onclick="trigger('/api/trigger/collect')">▶ Run Lead Collection</button>
+    <button class="btn btn-success" onclick="trigger('/api/trigger/replies')">📬 Check Replies</button>
+    <button class="btn btn-warning" onclick="trigger('/api/trigger/report')">📊 Send Monthly Report</button>
+    <a class="btn" style="background:#4f46e5;color:#fff" href="/docs" target="_blank">🔌 API Docs</a>
+  </div>
+  <div id="msg" style="font-size:.8rem;color:#4ade80;min-height:1.2rem;margin-bottom:.5rem"></div>
+
+  <!-- Recent leads -->
+  <h2>Recent Leads</h2>
+  <div style="overflow-x:auto">
+  <table>
+    <thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Status</th><th>Collected</th></tr></thead>
+    <tbody>
+    {% for lead in recent_leads %}
+    <tr>
+      <td title="{{ lead.name }}">{{ lead.name }}</td>
+      <td title="{{ lead.email }}">{{ lead.email or '—' }}</td>
+      <td>{{ lead.phone or '—' }}</td>
+      <td><span class="badge badge-{{ lead.status }}">{{ lead.status }}</span></td>
+      <td>{{ lead.collected_at[:10] if lead.collected_at else '—' }}</td>
+    </tr>
+    {% else %}
+    <tr><td colspan="5" style="text-align:center;color:#64748b;padding:1.5rem">No leads yet – click "Run Lead Collection"</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+
+<footer>AutoAgent v1.0 • <a href="/docs" style="color:#38bdf8">API Docs</a></footer>
+
+<script>
+async function trigger(url){
+  const msg=document.getElementById('msg');
+  msg.textContent='⏳ Running…';
+  try{
+    const r=await fetch(url,{method:'POST'});
+    const d=await r.json();
+    msg.textContent=r.ok?'✅ Done: '+JSON.stringify(d.result||d):'❌ Error: '+(d.detail||r.status);
+    if(r.ok)setTimeout(()=>location.reload(),2000);
+  }catch(e){msg.textContent='❌ '+e.message;}
+}
+</script>
+</body>
+</html>
